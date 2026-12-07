@@ -7,7 +7,7 @@
 //   octet 3     drapeaux : bit 0 = dernière trame
 //   octets 4…   tranche du JSON UTF-8
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 export const SERVICE_UUID = "a5c11000-7b1e-4c1f-9e2a-0d3c5f1a0000";
 export const RX_UUID = "a5c11001-7b1e-4c1f-9e2a-0d3c5f1a0000"; // téléphone -> IHM (écriture)
 export const TX_UUID = "a5c11002-7b1e-4c1f-9e2a-0d3c5f1a0000"; // IHM -> téléphone (notification)

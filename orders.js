@@ -9,6 +9,8 @@
 // Une même référence garde toujours le même emplacement et le même conditionnement
 // (données article), y compris d'une commande générée à l'autre.
 
+import { sortByLocation } from "./natural.js";
+
 export const CATALOG = {
   "10724824": { location: "A-03", qty_per_box: 20, qty_per_grappe: 2 },
   "10531207": { location: "B-11", qty_per_box: 40, qty_per_grappe: 5 },
@@ -70,8 +72,7 @@ export function generateRandomOrder(random = Math.random) {
     references.push({ reference_number: reference, quantity_to_pick: randomQuantity(article, random),
       ...article });
   }
-  references.sort((a, b) => a.location.localeCompare(b.location)); // parcours A-01 -> F-24
-  return { order_number: orderNumber, references };
+  return { order_number: orderNumber, references: sortByLocation(references) }; // parcours A-01 -> F-24
 }
 
 function randomReference(random) {

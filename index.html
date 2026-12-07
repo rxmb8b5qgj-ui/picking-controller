@@ -67,7 +67,10 @@
   #connect-card[data-state="connected"] .device-name {
     background: var(--ok-tint); border-color: var(--ok); color: var(--ok-text); font-size: 22px; padding: 6px 10px;
   }
-  #connect-card[data-state="connected"] .btn-ghost { margin-top: 2px; min-height: 36px; }
+  #connect-card[data-state="connected"] { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+  #connect-card[data-state="connected"] .caption { display: none; }
+  #connect-card[data-state="connected"] .device-name { flex: 1; margin: 0; font-size: 20px; }
+  #connect-card[data-state="connected"] .btn-ghost { width: auto; margin: 0; min-height: 40px; padding: 8px 4px; }
 
   .btn {
     display: block; width: 100%; min-height: 54px; padding: 12px 16px; border-radius: 12px; border: 0;
@@ -104,6 +107,34 @@
     color: var(--error-text); font-weight: 700; font-size: 14px;
   }
 
+  /* Bandeau de scan ProGlove : étape en cours, dernier code lu, verdict */
+  .scan { position: sticky; top: 61px; z-index: 4; padding: 14px 16px; border-radius: var(--radius);
+    background: var(--surface); border: 2px solid var(--accent-border); box-shadow: 0 6px 18px rgba(15, 23, 42, .08); }
+  .scan[data-tone="ok"] { border-color: var(--ok); background: #F0FDF4; animation: pulse-ok .4s; }
+  .scan[data-tone="error"] { border-color: var(--error); background: #FEF2F2; animation: shake .35s; }
+  @keyframes pulse-ok { from { box-shadow: 0 0 0 8px rgba(22, 163, 74, .35); } }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .scan-steps { display: flex; gap: 8px; margin-bottom: 8px; }
+  .step { flex: 1; text-align: center; padding: 5px 8px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    background: var(--surface-alt); color: var(--muted); }
+  .step[data-on="true"] { background: var(--accent); color: #fff; }
+  .scan-title { font: 800 21px/1.2 var(--font); }
+  .scan[data-tone="ok"] .scan-title { color: var(--ok-text); }
+  .scan[data-tone="error"] .scan-title { color: var(--error-text); }
+  .scan-detail { margin-top: 4px; font-size: 15px; font-weight: 600; color: var(--text); }
+  .scan-next { margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--accent-text); }
+  .scan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px;
+    font-size: 13px; color: var(--muted); }
+  .scan-foot .mini-btn { flex: 1 1 100%; min-height: 44px; font-size: 15px; }
+  .scan-foot b { font-family: var(--mono); color: var(--text); }
+  .scan .mini-btn { border-color: var(--border-strong); color: var(--text); }
+  .switch-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+  .switch-row input { width: 22px; height: 22px; accent-color: var(--accent); }
+  .order-source { margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .manual { display: flex; gap: 8px; margin: 8px 0; }
+  .manual input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--border-strong);
+    font: 16px var(--mono); }
+
   .list-head { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 2px 8px; }
   .list-head h2 { margin: 0; font-size: 18px; }
   .list-head .hint { margin: 0; font-size: 13px; }
@@ -115,20 +146,25 @@
   }
   .ref:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
   .ref-main { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .ref-number { font: 800 26px/1.1 var(--mono); letter-spacing: .01em; }
+  .loc { font: 800 26px/1.1 var(--mono); letter-spacing: .01em; color: var(--text); }
+  .ref-number { font: 700 16px/1.2 var(--mono); color: var(--text); }
+  .auto { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft);
+    color: var(--accent-text); }
   .ref-status { flex: none; font-size: 13px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
     background: var(--surface-alt); color: var(--muted); }
   .ref-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 15px; color: var(--muted); }
-  .loc { font-weight: 800; color: var(--text); background: var(--surface-alt); border-radius: 7px; padding: 2px 8px; }
   .qty-value { font-weight: 800; color: var(--text); font-size: 17px; }
 
   .ref[data-state="active"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 3px 0 var(--accent-border); }
   .ref[data-state="active"] .ref-status { background: var(--accent); color: #fff; }
   .ref[data-state="pending"] .ref-status { background: var(--warn-tint); color: var(--warn-text); }
+  .ref[data-state="candidate"] { border-color: var(--warn); border-left-color: var(--warn); background: #FFFBEB;
+    box-shadow: 0 3px 0 #FCD34D; }
+  .ref[data-state="candidate"] .ref-status { background: var(--warn); color: var(--on-warn); }
   .ref[data-state="pending"] { border-left-color: var(--warn); }
   .ref[data-state="done"] { cursor: default; background: var(--ok-tint); border-color: #86EFAC; border-left-color: var(--ok); box-shadow: none; }
   .ref[data-state="done"] .ref-status { background: var(--ok); color: #fff; }
-  .ref[data-state="done"] .ref-number, .ref[data-state="done"] .qty-value { color: var(--ok-text); }
+  .ref[data-state="done"] .loc, .ref[data-state="done"] .ref-number, .ref[data-state="done"] .qty-value { color: var(--ok-text); }
 
   .journal { font-size: 14px; color: var(--muted); }
   .journal summary { cursor: pointer; padding: 6px 2px; font-weight: 600; }
@@ -161,7 +197,7 @@
 <header class="topbar">
   <div class="brand">
     <span class="brand-mark" aria-hidden="true"></span>
-    <div><div class="brand-title">Contrôleur picking</div><div class="brand-sub">Prototype · remplace le scanner</div></div>
+    <div><div class="brand-title">Contrôleur picking</div><div class="brand-sub">Prototype · ProGlove + IHM</div></div>
   </div>
   <span id="link-chip" class="chip" data-state="idle">Déconnecté</span>
 </header>
@@ -180,7 +216,8 @@
 
   <section class="card" aria-labelledby="order-number">
     <div class="order-head">
-      <div><div class="caption">Commande</div><div id="order-number" class="order-number">—</div></div>
+      <div><div class="caption">Commande</div><div id="order-number" class="order-number">—</div>
+        <div id="order-source" class="order-source">—</div></div>
       <div class="order-progress"><span id="order-count">0 / 0</span><span class="caption">validées</span></div>
     </div>
     <div class="progress"><div id="progress-fill"></div></div>
@@ -188,17 +225,34 @@
       <span id="order-sync" class="sync" data-state="local">—</span>
       <button id="resend-btn" class="mini-btn" type="button" hidden>Renvoyer</button>
     </div>
-    <button id="change-order-btn" class="btn btn-secondary" type="button">Changer de commande</button>
+    <button id="change-order-btn" class="btn btn-secondary" type="button" hidden>Changer de commande</button>
+    <label class="switch-row"><input id="demo-toggle" type="checkbox"> Mode démo (commandes d'exemple, sans clé USB)</label>
+  </section>
+
+  <section id="scan-panel" class="scan" data-step="location" data-tone="idle" aria-live="polite" hidden>
+    <div class="scan-steps"><span class="step" data-n="1">① Emplacement</span><span class="step" data-n="2">② Article</span></div>
+    <div id="scan-title" class="scan-title">Scannez un emplacement</div>
+    <div id="scan-detail" class="scan-detail">ProGlove prêt</div>
+    <div id="scan-next" class="scan-next"></div>
+    <div class="scan-foot">
+      <span>Dernier scan : <b id="scan-last">—</b></span>
+      <button id="scan-cancel" class="mini-btn" type="button" hidden>Annuler · rescanner l'emplacement</button>
+    </div>
   </section>
 
   <section>
-    <div class="list-head"><h2>Références</h2><span class="hint">Toucher = scanner</span></div>
+    <div class="list-head"><h2>Lignes</h2><span id="list-hint" class="hint">Scannez emplacement puis article</span></div>
     <ul id="ref-list" class="ref-list"></ul>
   </section>
   <div id="done-banner" class="banner banner-ok" hidden>Commande terminée ✓</div>
 
   <details class="journal">
-    <summary>Journal Bluetooth</summary>
+    <summary>Journal Bluetooth · saisie manuelle</summary>
+    <form id="manual-scan" class="manual" autocomplete="off">
+      <input id="manual-input" type="text" inputmode="text" placeholder="Code à simuler (emplacement ou article)"
+             aria-label="Code à simuler">
+      <button class="mini-btn" type="submit">Scanner</button>
+    </form>
     <pre id="log"></pre>
   </details>
 </main>
