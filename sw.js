@@ -1,7 +1,7 @@
 // Fonctionnement hors ligne : après une première ouverture (réseau requis une fois),
 // la page se charge même sans Wi-Fi ni données mobiles — le Bluetooth suffit ensuite.
 // Changer VERSION à chaque mise à jour des fichiers pour que les téléphones la reçoivent.
-const VERSION = "picking-controller-v2";
+const VERSION = "picking-controller-v3";
 const FILES = ["./", "index.html", "app.js", "protocol.js", "orders.js", "natural.js", "scan.js",
   "manifest.webmanifest",
   "icon-192.png", "icon-512.png"];

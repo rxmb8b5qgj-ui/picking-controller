@@ -114,10 +114,7 @@
   .scan[data-tone="error"] { border-color: var(--error); background: #FEF2F2; animation: shake .35s; }
   @keyframes pulse-ok { from { box-shadow: 0 0 0 8px rgba(22, 163, 74, .35); } }
   @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-  .scan-steps { display: flex; gap: 8px; margin-bottom: 8px; }
-  .step { flex: 1; text-align: center; padding: 5px 8px; border-radius: 999px; font-size: 13px; font-weight: 700;
-    background: var(--surface-alt); color: var(--muted); }
-  .step[data-on="true"] { background: var(--accent); color: #fff; }
+  .scan .caption { margin-bottom: 4px; }
   .scan-title { font: 800 21px/1.2 var(--font); }
   .scan[data-tone="ok"] .scan-title { color: var(--ok-text); }
   .scan[data-tone="error"] .scan-title { color: var(--error-text); }
@@ -125,9 +122,7 @@
   .scan-next { margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--accent-text); }
   .scan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px;
     font-size: 13px; color: var(--muted); }
-  .scan-foot .mini-btn { flex: 1 1 100%; min-height: 44px; font-size: 15px; }
   .scan-foot b { font-family: var(--mono); color: var(--text); }
-  .scan .mini-btn { border-color: var(--border-strong); color: var(--text); }
   .switch-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; color: var(--muted); }
   .switch-row input { width: 22px; height: 22px; accent-color: var(--accent); }
   .order-source { margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -158,9 +153,6 @@
   .ref[data-state="active"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 3px 0 var(--accent-border); }
   .ref[data-state="active"] .ref-status { background: var(--accent); color: #fff; }
   .ref[data-state="pending"] .ref-status { background: var(--warn-tint); color: var(--warn-text); }
-  .ref[data-state="candidate"] { border-color: var(--warn); border-left-color: var(--warn); background: #FFFBEB;
-    box-shadow: 0 3px 0 #FCD34D; }
-  .ref[data-state="candidate"] .ref-status { background: var(--warn); color: var(--on-warn); }
   .ref[data-state="pending"] { border-left-color: var(--warn); }
   .ref[data-state="done"] { cursor: default; background: var(--ok-tint); border-color: #86EFAC; border-left-color: var(--ok); box-shadow: none; }
   .ref[data-state="done"] .ref-status { background: var(--ok); color: #fff; }
@@ -230,18 +222,17 @@
   </section>
 
   <section id="scan-panel" class="scan" data-step="location" data-tone="idle" aria-live="polite" hidden>
-    <div class="scan-steps"><span class="step" data-n="1">① Emplacement</span><span class="step" data-n="2">② Article</span></div>
+    <div class="caption">Scan ProGlove · emplacement</div>
     <div id="scan-title" class="scan-title">Scannez un emplacement</div>
     <div id="scan-detail" class="scan-detail">ProGlove prêt</div>
     <div id="scan-next" class="scan-next"></div>
     <div class="scan-foot">
       <span>Dernier scan : <b id="scan-last">—</b></span>
-      <button id="scan-cancel" class="mini-btn" type="button" hidden>Annuler · rescanner l'emplacement</button>
     </div>
   </section>
 
   <section>
-    <div class="list-head"><h2>Lignes</h2><span id="list-hint" class="hint">Scannez emplacement puis article</span></div>
+    <div class="list-head"><h2>Lignes</h2><span id="list-hint" class="hint">Scannez l'emplacement (ProGlove)</span></div>
     <ul id="ref-list" class="ref-list"></ul>
   </section>
   <div id="done-banner" class="banner banner-ok" hidden>Commande terminée ✓</div>
@@ -249,7 +240,7 @@
   <details class="journal">
     <summary>Journal Bluetooth · saisie manuelle</summary>
     <form id="manual-scan" class="manual" autocomplete="off">
-      <input id="manual-input" type="text" inputmode="text" placeholder="Code à simuler (emplacement ou article)"
+      <input id="manual-input" type="text" inputmode="text" placeholder="Emplacement à simuler (ex. 114241)"
              aria-label="Code à simuler">
       <button class="mini-btn" type="submit">Scanner</button>
     </form>

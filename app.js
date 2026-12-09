@@ -1,9 +1,9 @@
 // Contrôleur téléphone de l'IHM picking (Chrome Android + Web Bluetooth + ProGlove).
 //
 // Mode normal : la commande vient de l'IHM (mission .xlsx sur clé USB, message ORDER_LOAD) ;
-// l'opérateur prélève dans l'ordre qu'il veut en scannant avec le ProGlove (mode clavier) :
-//   1. l'EMPLACEMENT -> la ligne correspondante est mise en évidence ;
-//   2. l'ARTICLE     -> vérifié, puis SELECT_REF (via « scan ») : l'IHM bascule dessus.
+// l'opérateur prélève dans l'ordre qu'il veut : un scan d'EMPLACEMENT au ProGlove (mode
+// clavier) suffit — la ligne non validée de cet emplacement part aussitôt à l'IHM
+// (SELECT_REF, via « scan »), sans scan de l'article.
 // L'IHM renvoie REF_VALIDATED (validation à l'IHM, ou automatique si quantité ≤ 2).
 // Mode démo : commandes d'exemple ou aléatoires envoyées par le téléphone (ORDER_INIT),
 // sélection d'une ligne d'un simple appui. L'IHM fait foi : STATE resynchronise la liste.
@@ -12,7 +12,7 @@ import {
 } from "./protocol.js";
 import { SAMPLE_ORDERS, generateRandomOrder } from "./orders.js";
 import { sortByLocation } from "./natural.js";
-import { HidScanner, ScanFlow } from "./scan.js";
+import { HidScanner, matchLocation } from "./scan.js";
 
 const DEMO_ORDER_KEY = "picking-controller/order";
 const MODE_KEY = "picking-controller/mode";
@@ -46,7 +46,6 @@ if (state.mode === "demo") state.order = loadDemoOrder();
 
 const encoder = new MessageEncoder();
 const assembler = new FrameAssembler();
-const flow = new ScanFlow();
 const scanner = new HidScanner({ onScan: ({ alternatives }) => onScan(alternatives) });
 let writeChain = Promise.resolve();
 let orderTimer = null;
@@ -62,7 +61,6 @@ function init() {
   $("random-btn").addEventListener("click", () => chooseDemoOrder(generateRandomOrder()));
   $("resend-btn").addEventListener("click", () => (state.mode === "demo" ? sendOrder() : sendHello()));
   $("demo-toggle").addEventListener("change", (e) => setMode(e.target.checked ? "demo" : "ihm"));
-  $("scan-cancel").addEventListener("click", cancelScan);
   $("manual-scan").addEventListener("submit", (event) => {
     event.preventDefault();
     const input = $("manual-input");
@@ -266,7 +264,7 @@ async function sendOrder() {
   }
 }
 
-/** SELECT_REF : après un double scan vérifié (via « scan »), ou un appui en mode démo. */
+/** SELECT_REF : après un scan d'emplacement (via « scan »), ou un appui en mode démo. */
 async function selectReference(reference, scanLocation = null) {
   if (state.link !== "connected") return toast("Connectez d'abord le téléphone à l'IHM.", "warn");
   if (state.sync !== "synced") return toast("La commande n'est pas encore synchronisée avec l'IHM.", "warn");
@@ -275,7 +273,7 @@ async function selectReference(reference, scanLocation = null) {
   state.pending.set(reference, setTimeout(() => {
     state.pending.delete(reference);
     render();
-    toast(`Pas de réponse de l'IHM pour ${reference}. Rescannez l'article.`, "error");
+    toast(`Pas de réponse de l'IHM pour ${reference}. Rescannez l'emplacement.`, "error");
   }, SELECT_TIMEOUT_MS));
   render();
   const message = { type: "SELECT_REF", order_number: state.order.order_number, reference_number: reference };
@@ -293,53 +291,36 @@ async function selectReference(reference, scanLocation = null) {
 function onScan(alternatives) {
   const shown = alternatives[0];
   if (!state.order) return scanFeedback("error", shown, "Aucune commande", "Attendez la commande de l'IHM.");
-  if (flow.step === "reference" && !canSelect()) {
-    return scanFeedback("error", shown, "Pas de liaison avec l'IHM",
-      `Reconnectez le téléphone, puis rescannez l'article (emplacement ${flow.location} gardé).`);
-  }
   const lines = sortedReferences().map((r) => ({ ...r, done: state.validated.has(r.reference_number) }));
-  const result = flow.scan(alternatives, lines);
+  const result = matchLocation(alternatives, lines);
   switch (result.kind) {
-    case "location-ok": {
-      const expected = result.candidates.join(" ou ");
-      scanFeedback("ok", result.code, `Emplacement ${result.location} ✓`, `Scannez l'article ${expected}`);
-      requestAnimationFrame(() => document.querySelector(`[data-ref="${cssEscape(result.candidates[0])}"]`)
+    case "match": {
+      if (!canSelect()) {
+        scanFeedback("error", result.code, "Pas de liaison avec l'IHM",
+          `Emplacement ${result.location} reconnu : reconnectez le téléphone puis rescannez-le.`);
+        break;
+      }
+      const line = state.order.references.find((r) => r.reference_number === result.reference);
+      const qty = line.quantity_to_pick;
+      scanFeedback("ok", result.code, `Emplacement ${result.location} ✓`, `Article ${result.reference} · ${
+        qty <= AUTO_VALIDATE_MAX_QTY ? `prenez ${qty} pièce${qty > 1 ? "s" : ""} — validée automatiquement`
+          : `comptez les ${qty} pièces sur l'IHM, puis validez`}`);
+      selectReference(result.reference, result.location);
+      requestAnimationFrame(() => document.querySelector(`[data-ref="${cssEscape(result.reference)}"]`)
         ?.scrollIntoView({ block: "center", behavior: "smooth" }));
       break;
     }
-    case "location-done":
+    case "done":
       scanFeedback("error", result.code, "Déjà prélevé", `L'emplacement ${result.location} est déjà validé.`);
       break;
-    case "location-unknown":
+    case "reference":
+      scanFeedback("error", result.code, "Scannez l'emplacement, pas l'article",
+        `${result.code} est un code article : scannez l'étiquette de l'emplacement.`);
+      break;
+    default:
       scanFeedback("error", result.code, "Emplacement absent de la commande",
         `${result.code} n'est pas un emplacement de la commande ${state.order.order_number}.`);
-      break;
-    case "location-expected":
-      scanFeedback("error", result.code, "Scannez d'abord l'emplacement",
-        `${result.code} est un article : commencez par l'étiquette de l'emplacement.`);
-      break;
-    case "reference-wrong":
-      scanFeedback("error", result.code, "Mauvais article pour cet emplacement",
-        `${result.location} attend ${result.candidates.join(" ou ")}. Mauvais bac ? « Annuler ».`);
-      break;
-    case "reference-ok": {
-      const line = state.order.references.find((r) => r.reference_number === result.reference);
-      const small = line.quantity_to_pick <= AUTO_VALIDATE_MAX_QTY;
-      scanFeedback("ok", result.code, `Article ${result.reference} ✓`,
-        small ? `Prenez ${line.quantity_to_pick} pièce${line.quantity_to_pick > 1 ? "s" : ""} — validée automatiquement`
-          : `Comptez les ${line.quantity_to_pick} pièces sur l'IHM, puis validez`);
-      selectReference(result.reference, result.location);
-      break;
-    }
-    default:
-      break;
   }
-  render();
-}
-
-function cancelScan() {
-  flow.reset();
-  scanFeedback("idle", state.scan.last, "Scannez un emplacement", "Saisie annulée.");
   render();
 }
 
@@ -353,7 +334,7 @@ function scanFeedback(tone, code, title, detail) {
     beep("error");
     navigator.vibrate?.([120, 60, 120]);
   } else if (tone === "ok") {
-    beep(flow.step === "reference" ? "next" : "ok");
+    beep("ok");
     navigator.vibrate?.(40);
   }
 }
@@ -417,7 +398,6 @@ function handleMessage(message) {
       if (sameOrder) {
         settlePending(message.reference_number);
         state.validated.add(message.reference_number);
-        flow.forget(message.reference_number);
         if (state.active === message.reference_number) state.active = null;
         navigator.vibrate?.([60, 40, 60]);
         const done = message.validated === message.total;
@@ -453,7 +433,6 @@ function onOrderLoad(message, sameOrder) {
     state.validated = new Set();
     state.active = null;
     clearPending();
-    flow.reset();
     state.scan = { tone: "idle", title: "Scannez un emplacement", detail: "", last: "" };
     toast(`Commande ${message.order_number} reçue (${message.references.length} lignes)`, "info");
   }
@@ -467,7 +446,6 @@ function onState(message, sameOrder) {
   }
   if (message.order_number === null) {
     state.order = null;
-    flow.reset();
     setSync("waiting");
   } else if (sameOrder) {
     syncFrom(message);
@@ -500,7 +478,6 @@ function setMode(mode, { silent = false } = {}) {
   state.validated = new Set();
   state.active = null;
   clearPending();
-  flow.reset();
   setSync(state.link === "connected" ? "waiting" : "none");
   if (!silent && state.link === "connected") sendHello(); // l'IHM renvoie sa commande, ou la démo part
   render();
@@ -535,7 +512,6 @@ function chooseDemoOrder(order) {
   state.validated = new Set();
   state.active = null;
   clearPending();
-  flow.reset();
   saveDemoOrder(order);
   setSync("local");
   toast(`Commande ${order.order_number} sélectionnée (${order.references.length} réf.)`, "info");
@@ -621,7 +597,7 @@ function render() {
 
   const list = $("ref-list");
   list.replaceChildren(...sortedReferences().map(renderReference));
-  $("list-hint").textContent = demo ? "Toucher = sélectionner" : "Scannez emplacement puis article";
+  $("list-hint").textContent = demo ? "Toucher ou scanner l'emplacement" : "Scannez l'emplacement (ProGlove)";
   $("done-banner").hidden = !(total && done === total && state.sync === "synced");
 }
 
@@ -643,21 +619,13 @@ function renderSync(connected) {
 function renderScan(order, total, done) {
   const panel = $("scan-panel");
   panel.hidden = !order || (total > 0 && done === total);
-  panel.dataset.step = flow.step;
   panel.dataset.tone = state.scan.tone;
-  const prompt = flow.step === "reference"
-    ? `Scannez l'article · ${flow.candidates.join(" ou ")}` : "Scannez un emplacement";
-  $("scan-title").textContent = state.scan.tone === "idle" ? prompt : state.scan.title;
-  $("scan-detail").textContent = state.scan.tone === "idle" ? (state.scan.detail || "ProGlove prêt")
+  const idle = state.scan.tone === "idle";
+  $("scan-title").textContent = idle ? "Scannez un emplacement" : state.scan.title;
+  $("scan-detail").textContent = idle ? (state.scan.detail || "ProGlove prêt · dans l'ordre que vous voulez")
     : state.scan.detail;
-  // « Ensuite » seulement quand le titre ne dit pas déjà quoi faire (erreur, ou article accepté).
-  const showNext = state.scan.tone === "error" || (state.scan.tone === "ok" && flow.step === "location");
-  $("scan-next").textContent = showNext ? `Ensuite : ${prompt.toLowerCase()}` : "";
+  $("scan-next").textContent = idle ? "" : "Ensuite : scannez l'emplacement suivant";
   $("scan-last").textContent = state.scan.last || "—";
-  $("scan-cancel").hidden = flow.step !== "reference";
-  for (const step of panel.querySelectorAll(".step")) {
-    step.dataset.on = String((step.dataset.n === "1") === (flow.step === "location"));
-  }
 }
 
 function renderReference(ref) {
@@ -666,7 +634,6 @@ function renderReference(ref) {
   if (state.validated.has(reference)) status = "done";
   else if (state.pending.has(reference)) status = "pending";
   else if (state.active === reference) status = "active";
-  else if (flow.step === "reference" && flow.candidates.includes(reference)) status = "candidate";
 
   const item = document.createElement("li");
   const button = document.createElement("button");
@@ -684,7 +651,7 @@ function renderReference(ref) {
   const main = document.createElement("div");
   main.className = "ref-main";
   main.append(span("loc", ref.location ?? "—"),
-    span("ref-status", { todo: "À prélever", candidate: "Scannez l'article", pending: "Envoi…",
+    span("ref-status", { todo: "À prélever", pending: "Envoi…",
       active: "Sur l'IHM", done: "Validée ✓" }[status]));
 
   const meta = document.createElement("div");
@@ -753,6 +720,6 @@ function sanitizeName(raw) {
 }
 
 // Accès pour les tests de bout en bout (aucun effet en usage normal).
-window.__controller = { state, handleMessage, onScan, flow };
+window.__controller = { state, handleMessage, onScan };
 
 init(); // en dernier : toutes les constantes du module sont alors initialisées

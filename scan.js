@@ -1,4 +1,4 @@
-// Scanner ProGlove en mode clavier (HID) et contrôle en deux scans : emplacement, puis article.
+// Scanner ProGlove en mode clavier (HID) et sélection d'une ligne par le scan de son emplacement.
 //
 // Le ProGlove « tape » le code-barres très vite puis Entrée. On écoute le clavier au niveau
 // de la page, sans champ de saisie : le clavier virtuel d'Android ne s'ouvre jamais.
@@ -75,57 +75,24 @@ export class HidScanner {
 }
 
 /**
- * Contrôle en deux scans, dans l'ordre que l'opérateur veut :
- *   1. emplacement -> ligne(s) non validée(s) à cet emplacement ;
- *   2. article -> doit être l'un des articles attendus à cet emplacement.
- * lines : [{ reference_number, location, done }]
+ * Un scan d'emplacement, dans l'ordre que l'opérateur veut : cherche, parmi les lignes non
+ * validées, celle de cet emplacement (la première dans l'ordre d'affichage s'il y en a
+ * plusieurs). Pas de second scan de l'article.
+ * lines : [{ reference_number, location, done }] — déjà triées par emplacement.
+ * Résultat : { kind: "match", code, location, reference }
+ *          | { kind: "done", code, location }            emplacement déjà prélevé
+ *          | { kind: "reference", code }                 un code article a été scanné
+ *          | { kind: "unknown", code }                   emplacement absent de la commande
  */
-export class ScanFlow {
-  constructor() {
-    this.reset();
+export function matchLocation(alternatives, lines) {
+  const codes = (Array.isArray(alternatives) ? alternatives : [alternatives]).filter(Boolean);
+  for (const code of codes) {
+    const here = lines.filter((line) => sameCode(line.location, code));
+    if (!here.length) continue;
+    const open = here.find((line) => !line.done);
+    if (!open) return { kind: "done", code, location: here[0].location };
+    return { kind: "match", code, location: open.location, reference: open.reference_number };
   }
-
-  reset() {
-    this.step = "location";
-    this.location = null;
-    this.candidates = [];
-  }
-
-  scan(alternatives, lines) {
-    const codes = (Array.isArray(alternatives) ? alternatives : [alternatives]).filter(Boolean);
-    return this.step === "location" ? this.#scanLocation(codes, lines) : this.#scanReference(codes);
-  }
-
-  /** Une ligne vient d'être validée ailleurs (IHM) : elle n'est plus attendue à l'étape 2. */
-  forget(reference) {
-    this.candidates = this.candidates.filter((r) => r !== reference);
-    if (this.step === "reference" && !this.candidates.length) this.reset();
-  }
-
-  #scanLocation(codes, lines) {
-    for (const code of codes) {
-      const here = lines.filter((line) => sameCode(line.location, code));
-      if (!here.length) continue;
-      const open = here.filter((line) => !line.done);
-      if (!open.length) return { kind: "location-done", code, location: here[0].location };
-      this.step = "reference";
-      this.location = open[0].location;
-      this.candidates = open.map((line) => line.reference_number);
-      return { kind: "location-ok", code, location: this.location, candidates: [...this.candidates] };
-    }
-    const isReference = codes.some((code) => lines.some((line) => sameCode(line.reference_number, code)));
-    return { kind: isReference ? "location-expected" : "location-unknown", code: codes[0] };
-  }
-
-  #scanReference(codes) {
-    for (const code of codes) {
-      const reference = this.candidates.find((candidate) => sameCode(candidate, code));
-      if (reference) {
-        const location = this.location;
-        this.reset();
-        return { kind: "reference-ok", code, reference, location };
-      }
-    }
-    return { kind: "reference-wrong", code: codes[0], location: this.location, candidates: [...this.candidates] };
-  }
+  const isReference = codes.some((code) => lines.some((line) => sameCode(line.reference_number, code)));
+  return { kind: isReference ? "reference" : "unknown", code: codes[0] };
 }
